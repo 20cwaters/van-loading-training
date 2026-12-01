@@ -135,7 +135,7 @@ $('rules').innerHTML=UH?`
   <li><b>More than 9 bags?</b> Finish the first wall against the cab wall, then build a second wall in front of it for your earlier bags.</li>
   <li><b>Oversize goes in a U, grouped by hundreds.</b> Line it along both side walls with a walkway down the middle from the rear door to the tote wall. You'll open the back for every package, so every box should be easy to see and grab. Keep 100s together, 200s together, and so on. Nothing fits on top of a 3-high tote stack.</li>`
  :`
-  <li><b>The first two bags on your list go under the front shelf.</b> Keep the front shelf down and fold the two middle shelves up.</li>
+  <li><b>The first two bags on your list go under the sorting table</b> (the front shelf). Keep it down and fold the two middle shelves up. You can set things on top of it while you load, but on the road it's where you sort the packages out of each tote.</li>
   <li><b>Build the tote wall at the back, 3 across and 3 high.</b> Last in, first out: your last bag goes in first (bottom), and your earliest bags go in last (top). Flip the phone list to <b>Last to first stop</b> to load in that order.</li>
   <li><b>More than 9 bags in the back?</b> Finish the first wall against the rear doors, then build a second wall in front of it for your earlier bags.</li>
   <li><b>Oversize goes in a U, grouped by hundreds.</b> Line it along both side walls with a walkway down the middle to the tote wall, so you can see every box and still reach your totes. Keep 100s together, 200s together, and so on. Don't pile it high, and nothing fits on top of a 3-high tote stack (that's the roof). Only one tote wall? Use the open space in front of it too.</li>`;
@@ -188,6 +188,7 @@ if(UH){
 // front shelf (down), legs, and the two folded shelves — visual + physics
 let shelfTop=null;
 if(VAN.shelf){shelfTop=box(1.25,0.03,0.62,metal,0.725,0.95,W/2-0.31);staticBox(.625,.015,.31,0.725,0.95,W/2-0.31);
+sprite('SORTING TABLE','#ffd27a',0.21).position.set(0.725,1.22,W/2-0.31);
 box(1.25,0.07,0.02,metal,0.725,0.92,W/2-0.62);
 [0.12,1.33].forEach(x=>{box(0.03,0.95,0.03,metal,x,0.475,W/2-0.6);staticBox(.015,.475,.015,x,.475,W/2-.6)});
 [0.75,1.38].forEach(y=>{box(1.2,0.55,0.03,metal,2.05,y,W/2-0.035);staticBox(.6,.275,.015,2.05,y,W/2-.035)});}
@@ -449,8 +450,8 @@ function check(){
   totes.forEach(t=>{const s=S[t.slot];
     if(s.area==='door'){if(t.n<=2)marks[t.id]='ok';else{marks[t.id]='bad';msgs.push(`${tn(t)} is by the rear door. That spot is only for your first one or two bags.`)}return}
     if(!VAN.shelf)return;
-    if(s.area==='shelf'){if(t.n<=2)marks[t.id]='ok';else{marks[t.id]='bad';msgs.push(`${tn(t)} is under the front shelf. That spot is for your first two bags.`)}}
-    else if(t.n<=2){marks[t.id]='bad';msgs.push(`${tn(t)} goes under the front shelf. It's one of your first two bags.`)}
+    if(s.area==='shelf'){if(t.n<=2)marks[t.id]='ok';else{marks[t.id]='bad';msgs.push(`${tn(t)} is under the sorting table. That spot is for your first two bags.`)}}
+    else if(t.n<=2){marks[t.id]='bad';msgs.push(`${tn(t)} goes under the sorting table. It's one of your first two bags.`)}
   });
   const wall=totes.filter(t=>S[t.slot].area==='wall'&&t.n>(VAN.shelf?2:0));
   const firstWall=totes.filter(t=>S[t.slot].area==='wall'&&S[t.slot].wall===0).length;
