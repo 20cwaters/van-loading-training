@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Van Loading Practice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, friendly trainer-on-the-dock talk
+   IDEA: the cargo area of a Ram van you load by hand, with the driver's phone in your other hand
+   PICTURE: a full-screen 3D van with shelves, tote walls and a pile of mixed oversize
+   COLOUR and TYPE: graphite van, cardboard tan, black/green/blue totes with orange straps, orange accent; Barlow Condensed + Barlow
+   LAYOUT: the van fills the screen; menu, camera and phone float over it; the phone slides in and out */
+:root{--acc:#ff6b2c;--ok:#1f9d55;--bad:#d64541;--warn:#e0a100;--box:#c99c60}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#16181b;color:#fff;font:16px/1.5 Barlow,system-ui,sans-serif;overscroll-behavior:none}
+.app{position:fixed;inset:0}
+.view{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 35%,#3a3f46,#16181b);touch-action:none;user-select:none;-webkit-user-select:none}
+.view canvas{display:block;width:100%;height:100%}
+.err{padding:24px}
+button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid rgba(255,255,255,.22);background:rgba(20,22,25,.8);color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.top{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;justify-content:space-between;gap:8px;pointer-events:none;z-index:3}
+.top>div{display:flex;gap:6px;flex-wrap:wrap;pointer-events:auto}
+.top .cams{justify-content:flex-end}
+#phoneBtn[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1b1d20}
+.bottom{position:absolute;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;pointer-events:none;z-index:2;transition:right .25s}
+.bottom>*{pointer-events:auto}
+.hold{display:none;gap:6px;flex-wrap:wrap}.hold.on{display:flex}
+.hold .drop{background:var(--acc);border-color:var(--acc);color:#1b1d20}.hold.no .drop{opacity:.45}
+.hint{pointer-events:none!important;background:rgba(20,22,25,.82);border-radius:10px;padding:8px 12px;font-size:15px;line-height:1.35}
+.hint b{color:var(--acc)}
+.phone{position:absolute;z-index:4;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 56px);bottom:max(12px,env(safe-area-inset-bottom));width:min(340px,calc(100vw - 24px));display:flex;transition:transform .28s ease}
+.phone.off{transform:translateX(calc(100% + 30px))}
+.card{position:absolute;z-index:5;background:#fff;color:#1b1d20;border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+.fb{left:max(12px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 56px);width:min(420px,calc(100vw - 24px));max-height:60vh;overflow:auto;padding:14px 16px}
+.fb[hidden],.menu[hidden]{display:none}
+.fb .sum{font:700 22px "Barlow Condensed",sans-serif;margin:0 30px 6px 0}.fb .sum.win{color:var(--ok)}
+.fb ul{margin:0;padding-left:20px}.fb li{margin-bottom:5px}.fb .warn{color:#9a6a00;font-weight:600}
+.x{position:absolute;top:8px;right:8px;min-height:36px;width:36px;padding:0;background:#eef0f2;color:#1b1d20;border:0;border-radius:50%;font-size:18px}
+.menu{inset:0;margin:auto;width:min(560px,calc(100vw - 24px));height:fit-content;max-height:calc(100dvh - 40px);overflow:auto;padding:22px 22px 18px}
+.menu h1{font:700 clamp(30px,6vw,40px)/1.05 "Barlow Condensed",sans-serif;margin:0 40px 8px 0;text-wrap:balance}
+.menu p{margin:0 0 10px;color:#4b5057}
+.menu ol{margin:6px 0 12px;padding-left:22px}
+.vans{display:flex;gap:8px;margin:6px 0 4px}.vans button{background:#eef0f2;color:#1b1d20;border-color:#d9dbdf}.vans button[aria-pressed=true]{background:#1b1d20;color:#fff;border-color:#1b1d20}.menu li{margin-bottom:8px}
+.menu .acts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 10px}
+.menu .acts button{background:#eef0f2;color:#1b1d20;border-color:#d9dbdf}
+.menu .acts .go{background:var(--acc);border-color:var(--acc)}
+.menu .small{font-size:14px;color:#5a5f66}
+.scr{height:100%!important;width:100%}
+.phone{background:#0e0f11;border-radius:40px;padding:10px;box-shadow:0 18px 40px rgba(0,0,0,.45),inset 0 0 0 2px #2a2c30}
+@media(min-width:760px){.app.ph .bottom{right:372px}.app.ph .fb{left:max(12px,env(safe-area-inset-left))}}
+.scr{border-radius:30px;overflow:hidden;background:#f5f6f8;color:#1b1d20;display:flex;flex-direction:column;height:clamp(420px,64vh,660px)}
+.sb{background:#4a5bc4;color:#fff;font:600 13px Barlow,sans-serif;padding:7px 22px 5px;display:flex;justify-content:space-between;align-items:center}
+.bat{width:22px;height:11px;border:1.5px solid #fff;border-radius:3px;position:relative}.bat::after{content:"";position:absolute;inset:1.5px 4px 1.5px 1.5px;background:#fff;border-radius:1px}
+.ab{background:#fff;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid #e2e4e8}
+.ab b{font:700 17px Barlow,sans-serif;letter-spacing:.02em}
+.menu-i{display:grid;gap:3px;width:18px}.menu-i i{height:2px;background:#444;border-radius:2px}
+.help{width:22px;height:22px;border-radius:50%;border:2px solid #444;display:grid;place-items:center;font:700 13px Barlow,sans-serif}
+.list{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 14px 10px}
+.list h3{font:500 22px/1.2 Barlow,sans-serif;margin:0 0 6px}
+.sort{display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;min-height:40px;color:#d6452f;font:500 16px Barlow,sans-serif}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #e2e4e8;border-radius:0;padding:9px 6px;min-height:58px;color:#1b1d20;font:inherit}
+.row .loc{grid-column:1/-1;font:600 14px Barlow,sans-serif;color:#5b6168}
+.row .ln{display:flex;align-items:center;gap:8px;font-size:17px;white-space:nowrap}
+.row .ln svg{flex:none;color:#3b3f45}
+.row .st{font:600 15px Barlow,sans-serif;white-space:nowrap;padding-left:8px}
+.dot{width:17px;height:17px;border-radius:50%;background:var(--d);box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.2);flex:none}
+.row.sel{background:#fff0e6;box-shadow:inset 3px 0 0 var(--acc)}
+.row.done{opacity:.42}.row.done .st::after{content:" ✓";color:#1f9d55}
+.sec{font:700 15px Barlow,sans-serif;color:#5b6168;margin:18px 0 2px}
+.swipe{position:relative;margin:10px 12px 14px;height:52px;border-radius:8px;background:#f07c2a;color:#fff;display:flex;align-items:center;justify-content:center;font:600 17px Barlow,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.swipe:focus-visible{outline:3px solid #1b1d20;outline-offset:2px}
+.knob{position:absolute;left:4px;top:4px;bottom:4px;width:56px;border-radius:6px;background:rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center;font:700 18px Barlow,sans-serif}
+</style></head><body>
+<div class="app ph" id="app">
+  <div class="view" id="view">
+    <div class="top">
+      <div><button id="menuBtn" aria-haspopup="dialog">Menu</button><button id="phoneBtn" aria-pressed="true" aria-controls="phone">Phone</button></div>
+      <div class="cams" role="group" aria-label="Camera"><button data-cam="side">Door</button><button data-cam="top">Top</button><button data-cam="cab">Cab</button></div>
+    </div>
+    <div class="bottom">
+      <div class="hold" id="hold" role="group" aria-label="Package controls">
+        <button data-h="rot">Rotate</button><button data-h="tip">Tip over</button><button data-h="back">Put back</button><button class="drop" data-h="drop">Drop it</button>
+      </div>
+      <div class="hint" id="hint">Loading the 3D van…</div>
+    </div>
+  </div>
+  <aside class="phone" id="phone" aria-label="Load list on your phone">
+    <div class="scr">
+      <div class="sb"><span id="clock">7:42</span><span class="bat" aria-hidden="true"></span></div>
+      <div class="ab"><span class="menu-i" aria-hidden="true"><i></i><i></i><i></i></span><b>LOAD</b><span class="help" aria-hidden="true">?</span></div>
+      <div class="list" id="list"></div>
+      <div class="swipe" id="swipe" role="button" tabindex="0" aria-label="Swipe to finish and check your load"><div class="knob" id="knob">›››</div><span>Swipe to finish</span></div>
+    </div>
+  </aside>
+  <div class="card fb" id="fb" aria-live="polite" hidden></div>
+  <div class="card menu" id="menu" role="dialog" aria-modal="true" aria-labelledby="mt">
+    <button class="x" data-close="menu" aria-label="Close">✕</button>
+    <h1 id="mt">Load the van, LIFO style</h1>
+    <p>Use the phone to see your bags and oversize, load them into the van, then swipe to finish to check your load. Every route is different, so run it a few times.</p>
+    <div class="vans" role="group" aria-label="Van"><button data-van="ram">Ram van</button><button data-van="uhaul">U-Haul</button></div>
+    <ol id="rules"></ol>
+    <div class="acts">
+      <button class="go" data-close="menu">Start loading</button>
+      <button id="check">Check my load</button>
+      <button id="reset">New route</button>
+      <button id="answer">Show me the answer</button>
+      <button id="fsBtn" hidden>Full screen</button>
+    </div>
+    <p class="small">Bags: tap one on the phone, then tap an orange spot in the van. Oversize: tap one on the phone, then drag with one finger from anywhere on the screen (it moves with your finger, so you can still see it). Two fingers turn and zoom the view, or right-drag on a computer. Rotate or Tip over to turn it, then Drop it. Tap anything loaded to pick it back up. Hide the phone with the Phone button to see more of the van.</p>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const view=$('view'),hint=$('hint');
+function main(){
+if(!window.THREE||!THREE.OrbitControls||!window.CANNON){view.innerHTML='<p class="err">The 3D view couldn\'t load. Check your connection and refresh.</p>';return}
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true})}catch(e){view.innerHTML='<p class="err">This browser can\'t show 3D. Try Chrome or Safari.</p>';return}
+// two vans: the Ram (side door, front shelf, tote wall at the rear doors) and a U-Haul box (rear door only, tote wall against the cab wall)
+const UH=location.hash==='#uhaul';
+const VAN=UH?{name:'U-Haul',L:3.0,W:1.84,H:1.88,shelf:false,front:true,door:'rear door',cams:['Rear','Top','Side']}
+            :{name:'Ram',L:3.7,W:1.8,H:1.9,shelf:true,front:false,door:'side door',cams:['Door','Top','Cab']};
+const L=VAN.L,W=VAN.W,H=VAN.H;
+document.querySelectorAll('[data-cam]').forEach((b,i)=>b.textContent=VAN.cams[i]);
+document.querySelectorAll('[data-van]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.van===(UH?'uhaul':'ram')));
+$('mt').textContent=UH?'Load the U-Haul, LIFO style':'Load the Ram van, LIFO style';
+$('rules').innerHTML=UH?`
+  <li><b>Quick start: your first one or two bags can go right inside the rear door,</b> one in each corner, so they're ready when you get to your first stop.</li>
+  <li><b>Build the tote wall against the cab wall, 3 across and 3 high.</b> Every other bag goes in the wall. Last in, first out: your last bag goes in first (bottom), and your earliest bags go in last (top). Flip the phone list to <b>Last to first stop</b> to load in that order.</li>
+  <li><b>More than 9 bags?</b> Finish the first wall against the cab wall, then build a second wall in front of it for your earlier bags.</li>
+  <li><b>Oversize goes in a U, grouped by hundreds.</b> Line it along both side walls with a walkway down the middle from the rear door to the tote wall. You'll open the back for every package, so every box should be easy to see and grab. Keep 100s together, 200s together, and so on. Nothing fits on top of a 3-high tote stack.</li>`
+ :`
+  <li><b>The first two bags on your list go under the front shelf.</b> Keep the front shelf down and fold the two middle shelves up.</li>
+  <li><b>Build the tote wall at the back, 3 across and 3 high.</b> Last in, first out: your last bag goes in first (bottom), and your earliest bags go in last (top). Flip the phone list to <b>Last to first stop</b> to load in that order.</li>
+  <li><b>More than 9 bags in the back?</b> Finish the first wall against the rear doors, then build a second wall in front of it for your earlier bags.</li>
+  <li><b>Oversize goes in a U, grouped by hundreds.</b> Line it along both side walls with a walkway down the middle to the tote wall, so you can see every box and still reach your totes. Keep 100s together, 200s together, and so on. Don't pile it high, and nothing fits on top of a 3-high tote stack (that's the roof). Only one tote wall? Use the open space in front of it too.</li>`;
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+view.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(50,1,0.05,60);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.enablePan=false;controls.touches.TWO=THREE.TOUCH.DOLLY_ROTATE;controls.minDistance=1.6;controls.maxDistance=8;controls.maxPolarAngle=Math.PI*0.49;
+scene.add(new THREE.HemisphereLight(0xffffff,0x404040,0.95));
+const dl=new THREE.DirectionalLight(0xffffff,0.65);dl.position.set(1,5,4);scene.add(dl);
+
+// physics world
+const world=new CANNON.World();world.gravity.set(0,-9.82,0);world.broadphase=new CANNON.NaiveBroadphase();
+world.solver.iterations=12;world.allowSleep=true;
+world.defaultContactMaterial.friction=0.5;world.defaultContactMaterial.restitution=0.02;
+function staticBox(hx,hy,hz,x,y,z){const b=new CANNON.Body({mass:0});b.addShape(new CANNON.Box(new CANNON.Vec3(hx,hy,hz)));b.position.set(x,y,z);world.addBody(b);return b}
+const ground=new CANNON.Body({mass:0});ground.addShape(new CANNON.Plane());ground.quaternion.setFromAxisAngle(new CANNON.Vec3(1,0,0),-Math.PI/2);world.addBody(ground);
+staticBox(L/2+.3,H/2,.1,L/2,H/2,-W/2-.1);staticBox(L/2+.3,H/2,.1,L/2,H/2,W/2+.1);
+staticBox(.1,H/2,W/2+.3,-.1,H/2,0);staticBox(.1,H/2,W/2+.3,L+.1,H/2,0);staticBox(L/2+.3,.1,W/2+.3,L/2,H+.1,0);
+
+const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85},o||{}));
+const metal=M(0xb7bcc2,{metalness:.5,roughness:.4});
+function box(w,h,d,mat,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);scene.add(m);return m}
+function canvasTex(draw,w,h){const c=document.createElement('canvas');c.width=w||256;c.height=h||256;const g=c.getContext('2d');draw(g,c.width,c.height);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function sprite(text,color,scale){
+  const t=canvasTex((g,w,h)=>{g.font='700 64px "Barlow Condensed",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle=color;g.fillText(text,w/2,h/2)},512,128);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));s.scale.set(scale*4,scale,1);s.renderOrder=5;scene.add(s);return s}
+
+// van shell (visual)
+const floorMesh=box(L,0.04,W,M(0x2b2d30),L/2,-0.02,0);
+box(L,H,0.04,M(0x56606c),L/2,H/2,W/2+0.02);
+const shell=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L,H,W)),new THREE.LineBasicMaterial({color:0x8a939c}));shell.position.set(L/2,H/2,0);scene.add(shell);
+const doorMat=new THREE.LineBasicMaterial({color:0xff6b2c}),padMat=new THREE.MeshBasicMaterial({color:0xff6b2c,transparent:true,opacity:.35});
+if(UH){
+  scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-W/2+.05,0],[W/2-.05,0],[W/2-.05,H-.12],[-W/2+.05,H-.12]].map(([z,y])=>new THREE.Vector3(L,y,z))),doorMat));
+  const pad=new THREE.Mesh(new THREE.PlaneGeometry(0.25,W-.1),padMat);pad.rotation.x=-Math.PI/2;pad.position.set(L-0.13,0.005,0);scene.add(pad);
+  box(0.04,H,W,M(0x56606c),-0.02,H/2,0);
+  sprite('CAB WALL','#ffffff',0.22).position.set(-0.2,1.55,0);
+  sprite('ROLL-UP DOOR','#ff8a55',0.22).position.set(L+0.2,1.55,0);
+}else{
+  const doorPts=[[0.45,0],[1.85,0],[1.85,1.75],[0.45,1.75]].map(([x,y])=>new THREE.Vector3(x,y,-W/2));
+  scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(doorPts),doorMat));
+  const dmat=new THREE.Mesh(new THREE.PlaneGeometry(1.4,0.25),padMat);dmat.rotation.x=-Math.PI/2;dmat.position.set(1.15,0.005,-W/2+0.13);scene.add(dmat);
+  sprite('CAB','#ffffff',0.22).position.set(-0.2,1.55,0);
+  sprite('REAR DOORS','#ffffff',0.22).position.set(L+0.2,1.55,0);
+  sprite('SIDE DOOR','#ff8a55',0.2).position.set(1.15,1.95,-W/2);
+}
+// front shelf (down), legs, and the two folded shelves — visual + physics
+let shelfTop=null;
+if(VAN.shelf){shelfTop=box(1.25,0.03,0.62,metal,0.725,0.95,W/2-0.31);staticBox(.625,.015,.31,0.725,0.95,W/2-0.31);
+box(1.25,0.07,0.02,metal,0.725,0.92,W/2-0.62);
+[0.12,1.33].forEach(x=>{box(0.03,0.95,0.03,metal,x,0.475,W/2-0.6);staticBox(.015,.475,.015,x,.475,W/2-.6)});
+[0.75,1.38].forEach(y=>{box(1.2,0.55,0.03,metal,2.05,y,W/2-0.035);staticBox(.6,.275,.015,2.05,y,W/2-.035)});}
+
+// tote slots
+const S={},slots=[];
+const add=s=>{S[s.id]=s;slots.push(s)};
+if(VAN.shelf)[0.43,1.03].forEach((x,i)=>add({id:'sh'+i,area:'shelf',x,y:0.2,z:W/2-0.31,rot:false,below:null}));
+// U-Haul quick start: one or two bags right inside the roll-up door, one in each corner
+if(UH)[-1,1].forEach((sd,i)=>add({id:'dr'+i,area:'door',x:L-0.35,y:0.2,z:sd*(W/2-0.305),rot:true,below:null}));
+(VAN.front?[[0,0.29],[1,0.86]]:[[0,L-0.29],[1,L-0.86]]).forEach(([wi,xc])=>{for(let r=0;r<3;r++)for(let c=0;c<3;c++)add({id:`w${wi}${r}${c}`,area:'wall',wall:wi,row:r,col:c,x:xc,y:0.2+r*0.41,z:(c-1)*0.595,rot:true,below:r?`w${wi}${r-1}${c}`:null})});
+slots.forEach(s=>{if(s.below)S[s.below].above=s.id});
+const ghostMat=new THREE.MeshBasicMaterial({color:0xff6b2c,transparent:true,opacity:.2,depthWrite:false});
+const ghostLine=new THREE.LineBasicMaterial({color:0xff8a55});
+const toteGeo=new THREE.BoxGeometry(0.59,0.38,0.55);
+slots.forEach(s=>{
+  const g=new THREE.Mesh(toteGeo,ghostMat);g.position.set(s.x,s.y,s.z);if(s.rot)g.rotation.y=Math.PI/2;
+  g.add(new THREE.LineSegments(new THREE.EdgesGeometry(toteGeo),ghostLine));
+  g.visible=false;g.userData.slot=s.id;scene.add(g);s.ghost=g;g.updateMatrixWorld();s.box=new THREE.Box3().setFromObject(g).expandByScalar(-0.02);
+});
+
+const badgeTex=(ch,col)=>canvasTex(g=>{g.fillStyle=col;g.beginPath();g.arc(64,64,58,0,7);g.fill();g.fillStyle='#fff';g.font='700 80px Barlow,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(ch,64,70)},128,128);
+const BADGE={ok:new THREE.SpriteMaterial({map:badgeTex('✓','#1f9d55'),depthTest:false}),bad:new THREE.SpriteMaterial({map:badgeTex('✕','#d64541'),depthTest:false})};
+const holdLine=new THREE.LineBasicMaterial({color:0xff6b2c});
+const marker=new THREE.Group(),markMats=[];{const sq=new THREE.BufferGeometry().setFromPoints([[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5],[-.5,-.5]].map(([x,z])=>new THREE.Vector3(x,0,z)));
+  const ln=new THREE.Line(sq,new THREE.LineBasicMaterial({color:0xff6b2c,depthTest:false}));ln.renderOrder=7;markMats.push(ln.material);
+  const fill=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xff6b2c,transparent:true,opacity:.28,depthTest:false,depthWrite:false}));fill.renderOrder=7;
+  const beam=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,1,0)]),new THREE.LineBasicMaterial({color:0xff8a55,depthTest:false,transparent:true,opacity:.7}));beam.renderOrder=7;
+  markMats.push(fill.material);marker.add(fill,ln);marker.userData.beam=beam;scene.add(marker,beam);marker.visible=false;beam.visible=false}
+
+// state
+let items={},sel=null,held=null,marks={};
+const DOTS={Yellow:'#f2c230',Orange:'#f07c2a',Green:'#3fa34d',Black:'#1d1f22',Navy:'#24427a',Blue:'#2f7de1',Red:'#d93c3c',Purple:'#8656c4',Pink:'#e46aa6'};
+const TOTE_COLORS=['#1d1f22','#1d1f22','#1d1f22','#2e9e4f','#2a6fc9'];
+const SHAPES=[
+  {k:'small',d:[.3,.2,.25],w:4},{k:'medium',d:[.45,.3,.35],w:4},{k:'large',d:[.6,.42,.45],w:2},
+  {k:'flat',d:[.7,.1,.5],w:2},{k:'long',d:[1.0,.16,.18],w:1.5},{k:'tall',d:[.35,.6,.35],w:1.5},{k:'tube',tube:1,d:[.16,.16,.95],w:1.2}];
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const jit=v=>+(v*(0.88+Math.random()*0.24)).toFixed(3);
+function pickShape(){const tot=SHAPES.reduce((a,s)=>a+s.w,0);let r=Math.random()*tot;for(const s of SHAPES){if((r-=s.w)<0)return s}return SHAPES[0]}
+const occ=sid=>Object.values(items).find(i=>i.slot===sid);
+const tn=t=>`${t.color} ${t.num} (${t.s0===t.s1?'stop '+t.s0:'stops '+t.s0+'-'+t.s1})`;
+const grpName=g=>g===0?'1–99':g*100+'s';
+const placedBoxes=()=>Object.values(items).filter(i=>i.type==='ovf'&&i.body);
+
+function toteMesh(t,col){
+  const face=canvasTex((g,w,h)=>{g.fillStyle=col;g.fillRect(0,0,w,h);g.fillStyle='#ff7a1a';g.fillRect(0,h*.12,w,12);g.fillRect(0,h*.84,w,12);
+    g.fillStyle='#fff';rr(g,w*.12,h*.26,w*.76,h*.5,14);g.fill();
+    g.fillStyle=DOTS[t.color];g.beginPath();g.arc(w*.25,h*.45,22,0,7);g.fill();g.strokeStyle='rgba(0,0,0,.25)';g.lineWidth=2;g.stroke();
+    g.fillStyle='#111';g.font='700 70px "Barlow Condensed",sans-serif';g.textAlign='left';g.textBaseline='middle';g.fillText(t.num,w*.38,h*.46);
+    g.font='600 26px Barlow,sans-serif';g.textAlign='center';g.fillText(t.s0===t.s1?'Stop '+t.s0:'Stops '+t.s0+'-'+t.s1,w/2,h*.66)});
+  const fm=M(0xffffff,{map:face}),pm=M(col);
+  return new THREE.Mesh(toteGeo,[fm,fm,fm,pm,fm,fm]);
+}
+function faceTex(a,b,stop,base){
+  const k=360/Math.max(a,b),w=Math.max(32,Math.round(a*k)),h=Math.max(32,Math.round(b*k));
+  return canvasTex((g)=>{g.fillStyle=base;g.fillRect(0,0,w,h);g.fillStyle='rgba(120,80,30,.3)';g.fillRect(0,h*.44,w,h*.12);
+    const s=Math.min(w,h);const lw=Math.min(w*.8,s*1.3),lh=Math.min(h*.7,s*.55);
+    g.fillStyle='#fff';rr(g,(w-lw)/2,(h-lh)/2,lw,lh,Math.min(8,lh/4));g.fill();g.fillStyle='#2b1d0c';
+    g.font=`700 ${Math.round(lh*.72)}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(stop,w/2,h/2+lh*.04)},w,h);
+}
+function ovfMesh(it){
+  const [dx,dy,dz]=it.d;let m;
+  if(it.tube){const geo=new THREE.CylinderGeometry(dx/2,dx/2,dz,20);geo.rotateX(Math.PI/2);
+    const side=M(0xffffff,{map:faceTex(Math.PI*dx,dz,it.n,'#dcc8a4')}),cap=M(0xcfb58a);
+    m=new THREE.Mesh(geo,[side,cap,cap]);}
+  else{const base='#c99c60';
+    const fx=M(0xffffff,{map:faceTex(dz,dy,it.n,base)}),fy=M(0xffffff,{map:faceTex(dx,dz,it.n,base)}),fz=M(0xffffff,{map:faceTex(dx,dy,it.n,base)});
+    m=new THREE.Mesh(new THREE.BoxGeometry(dx,dy,dz),[fx,fx,fy,fy,fz,fz]);}
+  m.geometry.computeBoundingBox();return m;
+}
+function disposeMesh(m){m.geometry.dispose();[].concat(m.material).forEach(x=>{x.map&&x.map.dispose();x.dispose()})}
+function clearItems(){Object.values(items).forEach(i=>{if(i.body)world.removeBody(i.body);scene.remove(i.mesh);disposeMesh(i.mesh)})}
+function extOf(d,tip,rotY){let [a,b,c]=d;if(tip===1)[b,c]=[c,b];else if(tip===2)[a,b]=[b,a];if(rotY%2)[a,c]=[c,a];return{x:a/2,y:b/2,z:c/2}}
+// the open floor for oversize: between the shelf and the tote wall (Ram), or between the tote wall and the rear door (U-Haul)
+function region(nt){const back=nt-2,two=back>9;
+  const x0=VAN.front?(two?1.18:0.61):1.42,x1=VAN.front?L-0.06:(two?L-1.18:L-0.61);return{back,x0,x1,len:x1-x0}}
+function makeOvf(nt,f){
+  const hs=[];for(let h=0;h*100<=total;h++)if(Math.min(total,h*100+99)-Math.max(1,h*100)>=12)hs.push(h);
+  const groups=hs.sort(()=>Math.random()-.5).slice(0,rnd(3,4)).sort((a,b)=>a-b);
+  // as much oversize as the open floor can realistically take: more when there's only one tote wall
+  const budget=region(nt).len*1.23*0.42*f;const shapes=[];let vol=0;
+  while(shapes.length<10||(vol<budget&&shapes.length<26)){const sh=pickShape();const d=sh.tube?(()=>{const r=jit(sh.d[0]);return[r,r,Math.min(1.1,jit(sh.d[2]))]})():sh.d.map(jit);
+    const v=d[0]*d[1]*d[2];if(vol+v>budget&&shapes.length>=10)break;vol+=v;shapes.push([sh,d])}
+  const per=groups.map(()=>0);shapes.forEach((_,i)=>per[i<groups.length*2?i%groups.length:rnd(0,groups.length-1)]++);
+  const used=new Set(),out=[];let k=0;
+  groups.forEach((g,gi)=>{for(let j=0;j<per[gi];j++){let s;do{s=rnd(Math.max(1,g*100),Math.min(total,g*100+99))}while(used.has(s));used.add(s);
+    const [sh,d]=shapes[k];out.push({id:'o'+k,type:'ovf',n:s,grp:g,shape:sh.k,tube:!!sh.tube,d,rotY:0,tip:0,body:null});k++}});
+  return out;
+}
+// works out a clean answer load: totes in their slots, oversize packed front to back by hundreds with a lane on the door side
+function pack(nt,ovf){
+  const {back,x0,x1}=region(nt);
+  const order=[];for(let w=0;w<2;w++)for(let r=0;r<3;r++)for(let c=0;c<3;c++)order.push(`w${w}${r}${c}`);
+  const solid=(VAN.shelf?[new THREE.Box3(new THREE.Vector3(0,0,W/2-.63),new THREE.Vector3(1.36,.97,W/2)),S.sh0.box.clone().expandByScalar(.02),S.sh1.box.clone().expandByScalar(.02)]
+      :[S.dr0,S.dr1].map(d=>{const b=d.box.clone().expandByScalar(.04);b.max.y=H;return b}))
+    .concat(order.slice(0,back).map(id=>{const b=S[id].box.clone().expandByScalar(.02);if(S[id].row===2)b.max.y=H;return b}));
+  // a U: one row of oversize along the door-side wall (behind the door), one along the far wall, a walkway down the middle to the tote wall
+  const D=.52,strips=VAN.front
+    ?[{xlo:x0,xhi:x1,zlo:-W/2+.07,zhi:-W/2+.07+D,dir:-1,wall:-1},{xlo:x0,xhi:x1,zlo:W/2-.07-D,zhi:W/2-.07,dir:1,wall:1}]
+    :[{xlo:Math.max(x0,1.9),xhi:x1,zlo:-W/2+.07,zhi:-W/2+.07+D,dir:1,wall:-1},{xlo:x0,xhi:x1,zlo:W/2-.07-D,zhi:W/2-.07,dir:-1,wall:1}];
+  const list=ovf.slice().sort((a,b)=>a.grp-b.grp||b.d[0]*b.d[1]*b.d[2]-a.d[0]*a.d[1]*a.d[2]);
+  const pl={},bbs={};let ok=true,si=0,grp=null,gend=null,front=strips[0].dir>0?strips[0].xlo:strips[0].xhi;
+  const orients=o=>{const out=[];for(const tip of o.tube?[0]:[0,1,2])for(const rotY of [0,1]){const e=extOf(o.d,tip,rotY);if(2*e.z<=D+1e-6)out.push({tip,rotY,e})}
+    return out.sort((a,b)=>a.e.y-b.e.y||b.e.x-a.e.x)};
+  const fitIn=(st,e,from)=>{let best=null;
+    const lo=st.dir>0?Math.max(from,st.xlo):st.xlo,hi=st.dir>0?st.xhi:Math.min(from,st.xhi);
+    for(let x=lo+e.x;x<=hi-e.x+1e-6;x+=.04)for(let z=st.zlo+e.z;z<=st.zhi-e.z+1e-6;z+=.04){
+      let y=0;for(const s of solid)if(x+e.x>s.min.x&&x-e.x<s.max.x&&z+e.z>s.min.z&&z-e.z<s.max.z)y=Math.max(y,s.max.y);
+      if(y+2*e.y>1.3)continue;
+      if(y>0){let cov=0,com=false;for(const s of solid)if(Math.abs(s.max.y-y)<.012){const ox=Math.min(x+e.x,s.max.x)-Math.max(x-e.x,s.min.x),oz=Math.min(z+e.z,s.max.z)-Math.max(z-e.z,s.min.z);if(ox>0&&oz>0){cov+=ox*oz;if(x>s.min.x+.03&&x<s.max.x-.03&&z>s.min.z+.03&&z<s.max.z-.03)com=true}}
+        if(!com||cov<.45*4*e.x*e.z)continue}
+      const run=st.dir>0?x+e.x-st.xlo:st.xhi-(x-e.x),hug=st.wall<0?z-e.z-st.zlo:st.zhi-(z+e.z);
+      const sc=run*10+y+hug*.5;
+      if(!best||sc<best.sc)best={x,y,z,sc}}
+    return best};
+  list.forEach(o=>{
+    if(o.grp!==grp){if(grp!==null&&gend!==null&&si<strips.length)front=gend+(strips[si].dir>0?.01:-.01);grp=o.grp;gend=null}
+    let p=null,c=null;
+    while(si<strips.length){const st=strips[si];
+      for(const oc of orients(o)){const q=fitIn(st,oc.e,front);if(q&&(!p||q.sc<p.sc)){p=q;c=oc}}
+      if(p)break;si++;if(si<strips.length){const n=strips[si];front=n.dir>0?n.xlo:n.xhi}}
+    if(!p){ok=false;const e=extOf(o.d,0,0);c={tip:0,rotY:0,e};p={x:x0+e.x,y:1.4,z:0}}
+    const e=c.e,st=strips[Math.min(si,strips.length-1)];
+    gend=gend===null?(st.dir>0?p.x+e.x:p.x-e.x):(st.dir>0?Math.max(gend,p.x+e.x):Math.min(gend,p.x-e.x));
+    const nb=new THREE.Box3(new THREE.Vector3(p.x-e.x,p.y,p.z-e.z),new THREE.Vector3(p.x+e.x,p.y+2*e.y,p.z+e.z));solid.push(nb);
+    pl[o.id]={x:p.x,y:p.y+e.y+.002,z:p.z,tip:c.tip,rotY:c.rotY};bbs[o.id]=nb;
+  });
+  [...new Set(list.map(o=>o.grp))].forEach(g=>{const grp=list.filter(o=>o.grp===g),seen=new Set([grp[0].id]),q=[grp[0]];
+    while(q.length){const ea=bbs[q.shift().id].clone().expandByScalar(.12);grp.forEach(b=>{if(!seen.has(b.id)&&ea.intersectsBox(bbs[b.id])){seen.add(b.id);q.push(b)}})}
+    if(seen.size!==grp.length)ok=false});
+  return {ok,pl};
+}
+let plan=null,total=0,reverse=false;
+function newRound(){
+  clearItems();items={};sel=null;held=null;marks={};clearFb();
+  const nt=rnd(9,18);
+  let stop=1;const nums=new Set(),aisle=rnd(11,26),dn=Object.keys(DOTS);
+  for(let n=1;n<=nt;n++){const col=TOTE_COLORS[rnd(0,4)];let num;do{num=rnd(100,999)}while(nums.has(num));nums.add(num);
+    const len=rnd(8,22),t={id:'t'+n,type:'tote',n,col,color:dn[rnd(0,dn.length-1)],num,s0:stop,s1:stop+len-1,loc:`${'ABC'[rnd(0,2)]}-${aisle}.${rnd(1,4)}${'ABC'[rnd(0,2)]}`,slot:null};
+    stop+=len;t.mesh=toteMesh(t,col);items[t.id]=t}
+  total=stop-1;
+  let f=1,ovf=null;plan=null;
+  for(let t=0;t<40;t++){ovf=makeOvf(nt,f);const r=pack(nt,ovf);plan=r.pl;if(r.ok)break;if(t%4===3)f*=.9}
+  ovf.forEach(o=>{o.mesh=ovfMesh(o);items[o.id]=o});
+  Object.values(items).forEach(i=>{i.mesh.visible=false;i.mesh.userData.item=i.id;scene.add(i.mesh)});
+  refresh();
+}
+// totes
+function placeTote(id,sid){const it=items[id],s=S[sid];it.slot=sid;
+  it.mesh.position.set(s.x,s.y,s.z);it.mesh.rotation.set(0,s.rot?Math.PI/2:0,0);it.mesh.visible=true;
+  const b=new CANNON.Body({mass:0});b.addShape(new CANNON.Box(new CANNON.Vec3(.295,.19,.275)));b.position.set(s.x,s.y,s.z);
+  if(s.rot)b.quaternion.setFromAxisAngle(new CANNON.Vec3(0,1,0),Math.PI/2);world.addBody(b);it.body=b;wakeAll()}
+function removeItem(it){if(it.body){world.removeBody(it.body);it.body=null}it.slot=null;it.mesh.visible=false;wakeAll()}
+function wakeAll(){world.bodies.forEach(b=>b.mass&&b.wakeUp())}
+const bbOf=m=>{m.updateMatrixWorld();if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();return m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)};
+const toteBlocked=s=>placedBoxes().some(b=>bbOf(b.mesh).intersectsBox(s.box));
+
+// oversize: holding, orienting, dropping
+const qTip=[new THREE.Quaternion(),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.PI/2)];
+function orient(it){it.mesh.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),it.rotY*Math.PI/2).multiply(qTip[it.tip]))}
+function halfExt(it){const b=it.mesh.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(it.mesh.quaternion));return b.getSize(new THREE.Vector3()).multiplyScalar(.5)}
+const down=new THREE.Raycaster();
+function surfaceTargets(skip){return [floorMesh].concat(shelfTop?[shelfTop]:[]).concat(Object.values(items).filter(i=>i!==skip&&(i.slot||i.body)).map(i=>i.mesh))}
+function restY(x,z,e,skip){
+  const t=surfaceTargets(skip);let top=0,hits=[];
+  for(const [ox,oz] of [[0,0],[-1,-1],[1,-1],[-1,1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]){
+    down.set(new THREE.Vector3(x+ox*(e.x-.02),3,z+oz*(e.z-.02)),new THREE.Vector3(0,-1,0));
+    const h=down.intersectObjects(t,false)[0];if(h){top=Math.max(top,h.point.y);hits.push(h)}}
+  // a 3-high tote stack reaches the roof, so nothing fits on top of it
+  const onTopTote=hits.some(h=>h.point.y>top-.02&&h.object.userData.item&&(it=>it.type==='tote'&&it.slot&&S[it.slot].row===2)(items[h.object.userData.item]));
+  restY.blocked=onTopTote;
+  return top;
+}
+function poseHeld(x,z){
+  const it=items[held];orient(it);const e=halfExt(it);
+  x=Math.min(L-e.x-.01,Math.max(e.x+.01,x));z=Math.min(W/2-.06-e.z,Math.max(-W/2+.01+e.z,z));
+  const y0=restY(x,z,e,it);it.mesh.position.set(x,y0+e.y+.004,z);
+  it.blocked=restY.blocked?'top':(y0+2*e.y>H-.02?'roof':null);
+  markMats.forEach(m=>m.color.set(it.blocked?0xd64541:0xff6b2c));$('hold').classList.toggle('no',!!it.blocked);setHint();
+  marker.position.set(x,y0+.006,z);marker.scale.set(2*e.x+.04,1,2*e.z+.04);
+  const bm=marker.userData.beam;bm.position.set(x,y0+2*e.y,z);bm.scale.set(1,Math.max(.01,H-y0-2*e.y),1);
+}
+function hold(id){
+  const it=items[id];held=id;sel=null;
+  if(it.body){world.removeBody(it.body);it.body=null;wakeAll()}
+  it.mesh.visible=true;
+  if(!it.outline){it.outline=new THREE.LineSegments(new THREE.EdgesGeometry(it.mesh.geometry),holdLine);it.mesh.add(it.outline)}
+  it.outline.visible=true;
+  const p=it.mesh.position;poseHeld(p.lengthSq()?p.x:2.1,p.lengthSq()?p.z:0);
+  marks={};clearFb();refresh();
+}
+function dropHeld(force){
+  const it=items[held];if(!it)return;
+  if(it.blocked&&!force){hint.innerHTML=it.blocked==='top'?'<b>No room there.</b> A 3-high tote stack goes right up to the roof.':'<b>No room there.</b> It would hit the roof.';return}
+  const e=new CANNON.Vec3(it.d[0]/2,it.d[1]/2,it.d[2]/2);
+  const b=new CANNON.Body({mass:Math.max(.6,it.d[0]*it.d[1]*it.d[2]*250)});
+  b.addShape(it.tube?new CANNON.Cylinder(e.x,e.x,it.d[2],14):new CANNON.Box(e));
+  const p=it.mesh.position,q=it.mesh.quaternion;b.position.set(p.x,p.y,p.z);b.quaternion.set(q.x,q.y,q.z,q.w);
+  b.linearDamping=.25;b.angularDamping=.4;b.sleepSpeedLimit=.12;b.sleepTimeLimit=.6;
+  world.addBody(b);it.body=b;it.outline.visible=false;held=null;refresh();
+}
+function putBack(){const it=items[held];if(!it)return;it.mesh.visible=false;it.mesh.position.set(0,0,0);it.outline.visible=false;held=null;refresh()}
+
+function setHint(){
+  if(held&&items[held].blocked){hint.innerHTML=items[held].blocked==='top'?'<b>No room there.</b> A 3-high tote stack goes right up to the roof. Move it somewhere else.':'<b>No room there.</b> It would hit the roof. Move it somewhere lower.'}
+  else if(held){const it=items[held];hint.innerHTML=`Holding <b>Stop ${it.n}</b> (${it.shape}). Drag with one finger from anywhere, two fingers turn the view. Then hit <b>Drop it</b>.`}
+  else if(sel){hint.innerHTML=`Placing <b>${items[sel].color} ${items[sel].num}</b>. Tap an orange spot in the van.`}
+  else hint.innerHTML=Object.values(items).some(i=>!i.slot&&!i.body)?'Tap a bag or package on the phone to load it. Drag to turn the van.':'All loaded. Hit <b>Check my load</b>.';
+}
+function refresh(){
+  slots.forEach(s=>{s.ghost.visible=!!sel&&!occ(s.id)&&(!s.below||!!occ(s.below))&&!toteBlocked(s)});
+  // holding a package: one finger moves the package, two fingers turn and zoom the view (right-drag on a mouse)
+  controls.touches.ONE=held?-1:THREE.TOUCH.ROTATE;controls.mouseButtons.LEFT=held?-1:THREE.MOUSE.ROTATE;controls.mouseButtons.RIGHT=held?THREE.MOUSE.ROTATE:THREE.MOUSE.PAN;
+  marker.visible=!!held;marker.userData.beam.visible=!!held;$('hold').classList.toggle('on',!!held);
+  Object.values(items).forEach(i=>{
+    if(i.badge){i.mesh.remove(i.badge);i.badge=null}
+    if(marks[i.id]&&(i.slot||i.body)){const b=new THREE.Sprite(BADGE[marks[i.id]]);b.scale.set(.15,.15,1);b.renderOrder=6;i.badge=b;i.mesh.add(b)}
+  });
+  renderPhone();
+  setHint();
+}
+
+const narrow=()=>matchMedia('(max-width:759px)').matches;
+function setPhone(on){$('phone').classList.toggle('off',!on);$('app').classList.toggle('ph',on);$('phoneBtn').setAttribute('aria-pressed',on)}
+function showFb(html){const f=$('fb');f.innerHTML='<button class="x" data-close="fb" aria-label="Close">✕</button>'+html;f.hidden=false}
+function clearFb(){$('fb').hidden=true;$('fb').innerHTML=''}
+if(document.fullscreenEnabled)$('fsBtn').hidden=false;
+const SHAPE_NAME={small:'Small box',medium:'Box',large:'Large box',flat:'Flat box',long:'Long box',tall:'Tall box',tube:'Tube'};
+const BAG='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="M10 13l4 4"/></svg>';
+const BOX='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9a6b2e" stroke-width="2" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></svg>';
+const SORT='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h10M4 12h7M4 18h4M18 5v14M15 16l3 3 3-3"/></svg>';
+function renderPhone(){
+  const all=Object.values(items),dir=reverse?-1:1,list=$('list'),keep=list.scrollTop;
+  const totes=all.filter(i=>i.type==='tote').sort((a,b)=>(a.n-b.n)*dir);
+  const ovf=all.filter(i=>i.type==='ovf').sort((a,b)=>(a.n-b.n)*dir);
+  const st=i=>(i.slot||i.body)?' done':(sel===i.id||held===i.id)?' sel':'';
+  list.innerHTML=`<h3>Load your vehicle in the order listed</h3><button class="sort" id="sort">${SORT}${reverse?'Last to first stop':'First to last stop'}</button>`
+    +totes.map(t=>`<button class="row${st(t)}" data-id="${t.id}"><span class="loc">${t.loc}</span><span class="ln"><i class="dot" style="--d:${DOTS[t.color]}"></i>${t.color} ${t.num}${BAG}</span><span class="st">${t.s0===t.s1?'Stop '+t.s0:'Stops '+t.s0+'-'+t.s1}</span></button>`).join('')
+    +`<div class="sec">Oversize (${ovf.length})</div>`
+    +ovf.map(o=>`<button class="row${st(o)}" data-id="${o.id}"><span class="loc">Oversize</span><span class="ln">${BOX}Stop ${o.n}</span><span class="st">${SHAPE_NAME[o.shape]}</span></button>`).join('');
+  list.scrollTop=keep;
+}
+{const sw=$('swipe'),kn=$('knob');let sx=null,dx=0;
+  const max=()=>sw.clientWidth-kn.offsetWidth-8;
+  sw.addEventListener('pointerdown',e=>{sx=e.clientX;dx=0;try{sw.setPointerCapture(e.pointerId)}catch(_){}});
+  sw.addEventListener('pointermove',e=>{if(sx===null)return;dx=Math.max(0,Math.min(max(),e.clientX-sx));kn.style.transform=`translateX(${dx}px)`});
+  const end=()=>{if(sx===null)return;sx=null;if(dx>max()*.7)check();kn.style.transform='';dx=0};
+  sw.addEventListener('pointerup',end);sw.addEventListener('pointercancel',()=>{sx=null;kn.style.transform=''});
+  sw.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();check()}});
+  const ck=()=>{const d=new Date();$('clock').textContent=d.getHours()%12||12;$('clock').textContent+=':'+String(d.getMinutes()).padStart(2,'0')};ck();setInterval(ck,30000);}
+
+// grading
+function overlapXZ(a,b,m){return Math.min(a.max.x,b.max.x)-Math.max(a.min.x,b.min.x)>m&&Math.min(a.max.z,b.max.z)-Math.max(a.min.z,b.min.z)>m}
+function check(){
+  if(held){if(items[held].blocked)putBack();else dropHeld()}
+  marks={};const msgs=[];const all=Object.values(items);
+  const totes=all.filter(i=>i.type==='tote'&&i.slot);
+  totes.forEach(t=>{const s=S[t.slot];
+    if(s.area==='door'){if(t.n<=2)marks[t.id]='ok';else{marks[t.id]='bad';msgs.push(`${tn(t)} is by the rear door. That spot is only for your first one or two bags.`)}return}
+    if(!VAN.shelf)return;
+    if(s.area==='shelf'){if(t.n<=2)marks[t.id]='ok';else{marks[t.id]='bad';msgs.push(`${tn(t)} is under the front shelf. That spot is for your first two bags.`)}}
+    else if(t.n<=2){marks[t.id]='bad';msgs.push(`${tn(t)} goes under the front shelf. It's one of your first two bags.`)}
+  });
+  const wall=totes.filter(t=>S[t.slot].area==='wall'&&t.n>(VAN.shelf?2:0));
+  const firstWall=totes.filter(t=>S[t.slot].area==='wall'&&S[t.slot].wall===0).length;
+  const second=wall.filter(t=>S[t.slot].wall===1);
+  if(second.length&&firstWall<9){second.forEach(t=>marks[t.id]='bad');msgs.push(`Finish the first wall against the rear doors (9 totes) before starting a second wall in front of it.`)}
+  const lv=t=>{const s=S[t.slot];return s.wall*10+s.row};
+  wall.sort((a,b)=>a.n-b.n).forEach(a=>{
+    const bl=wall.filter(b=>b.n>a.n&&lv(b)>lv(a)).sort((x,y)=>y.n-x.n)[0];
+    if(bl){marks[a.id]='bad';const how=S[bl.slot].wall===S[a.slot].wall?'under':'behind';
+      msgs.push(`${tn(a)} is stuck ${how} ${tn(bl)}. You need ${a.color} ${a.num} first, so it should go in later (${how==='under'?'higher up':'in the front wall'}).`)}
+    else if(!marks[a.id])marks[a.id]='ok';
+  });
+  const boxes=placedBoxes();boxes.forEach(b=>{b.bb=bbOf(b.mesh)});
+  const toteBB=totes.map(t=>({t,bb:bbOf(t.mesh)}));
+  [...new Set(boxes.map(o=>o.grp))].forEach(g=>{
+    const grp=boxes.filter(o=>o.grp===g),seen=new Set([grp[0].id]),q=[grp[0]];
+    while(q.length){const a=q.shift(),ea=a.bb.clone().expandByScalar(.16);grp.forEach(b=>{if(!seen.has(b.id)&&ea.intersectsBox(b.bb)){seen.add(b.id);q.push(b)}})}
+    const okg=seen.size===grp.length;grp.forEach(o=>{if(!marks[o.id])marks[o.id]=okg?'ok':'bad';else if(!okg)marks[o.id]='bad'});
+    if(!okg)msgs.push(`The ${grpName(g)} are split up. Keep each hundred together in one spot.`);
+  });
+  // walkway: can a person (squeezing through about 35cm) get from the door to the face of the tote wall?
+  let path=true;const wallBB=toteBB.filter(x=>S[x.t.slot].area==='wall');
+  if(wallBB.length){
+    const cs=.1,nx=Math.ceil(L/cs),nz=Math.ceil(W/cs),blk=new Uint8Array(nx*nz);
+    const obs=boxes.map(b=>b.bb).concat(toteBB.map(x=>x.bb)).concat(VAN.shelf?[new THREE.Box3(new THREE.Vector3(0,0,W/2-.62),new THREE.Vector3(1.35,1,W/2))]:[]);
+    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const x=(i+.5)*cs,z=-W/2+(j+.5)*cs;if(obs.some(o=>o.min.y<1.0&&x>o.min.x-.12&&x<o.max.x+.12&&z>o.min.z-.12&&z<o.max.z+.12))blk[i*nz+j]=1}
+    const face=VAN.front?Math.max(...wallBB.map(x=>x.bb.max.x)):Math.min(...wallBB.map(x=>x.bb.min.x));
+    const seen=new Uint8Array(nx*nz),q=[];
+    if(VAN.front){for(let i=nx-7;i<nx;i++)for(let j=0;j<nz;j++)if(!blk[i*nz+j]){seen[i*nz+j]=1;q.push([i,j])}}
+    else for(let i=0;i<nx;i++){const x=(i+.5)*cs;if(x>.45&&x<1.85)for(let j=0;j<7;j++)if(!blk[i*nz+j]){seen[i*nz+j]=1;q.push([i,j])}}
+    path=false;
+    while(q.length){const [i,j]=q.shift();if(VAN.front?(i+.5)*cs<face+.6:(i+.5)*cs>face-.6){path=true;break}
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(([a,b])=>{const I=i+a,J=j+b;if(I>=0&&I<nx&&J>=0&&J<nz&&!blk[I*nz+J]&&!seen[I*nz+J]){seen[I*nz+J]=1;q.push([I,J])}})}
+  }
+  const unplaced=all.filter(i=>!i.slot&&!i.body).length;
+  if(unplaced)msgs.push(`${unplaced} item${unplaced>1?'s are':' is'} still in staging.`);
+  const right=all.filter(i=>marks[i.id]==='ok').length,total=all.length;
+  refresh();
+  const warn=path?'':`<p class="warn">Heads up: you can't get from the ${VAN.door} to the tote wall. Leave a lane open if you can.</p>`;
+  const shown=msgs.slice(0,6).map(m=>`<li>${m}</li>`).join('')+(msgs.length>6?`<li>…and ${msgs.length-6} more.</li>`:'');
+  if(narrow())setPhone(false);
+  showFb(right===total
+    ?`<p class="sum win">Perfect load. ${right} of ${total} right.</p><p>Every tote comes off the wall in route order, and your oversize is easy to find.</p>${warn}`
+    :`<p class="sum">${right} of ${total} in the right spot</p><ul>${shown}</ul>${warn}`);
+}
+
+// answer: totes into slots, oversize packed by group into floor bands, then let gravity settle it
+function answer(){
+  held=null;sel=null;Object.values(items).forEach(i=>{removeItem(i);if(i.outline)i.outline.visible=false});
+  const totes=Object.values(items).filter(i=>i.type==='tote');
+  if(VAN.shelf){placeTote('t1','sh0');placeTote('t2','sh1')}else{placeTote('t1','dr0');placeTote('t2','dr1')}
+  const order=[];for(let w=0;w<2;w++)for(let r=0;r<3;r++)for(let c=0;c<3;c++)order.push(`w${w}${r}${c}`);
+  totes.filter(t=>t.n>2).sort((a,b)=>b.n-a.n).forEach((t,i)=>placeTote(t.id,order[i]));
+  Object.values(items).filter(i=>i.type==='ovf').forEach(o=>{const p=plan[o.id];
+    o.tip=p.tip;o.rotY=p.rotY;orient(o);o.mesh.position.set(p.x,p.y,p.z);o.mesh.visible=true;
+    held=o.id;if(!o.outline){o.outline=new THREE.LineSegments(new THREE.EdgesGeometry(o.mesh.geometry),holdLine);o.mesh.add(o.outline)}
+    dropHeld(true);o.body.sleep()});
+  refresh();setTimeout(check,300);
+}
+
+// cameras
+const CAMS=UH?{side:[[L+2.6,2.3,1.2],[1.2,0.5,0]],top:[[L/2,6.2,-0.4],[L/2,0,0]],cab:[[1.9,2.4,-3.6],[1.4,0.5,0.1]]}
+              :{side:[[3.6,2.3,-3.2],[1.8,0.45,0.1]],top:[[L/2,6.2,-0.4],[L/2,0,0]],cab:[[-1.3,1.7,-0.5],[2.3,0.55,0]]};
+let anim=null;
+function goCam(k,instant){
+  const t=new THREE.Vector3(...CAMS[k][1]),p=new THREE.Vector3(...CAMS[k][0]);
+  const f=Math.min(2.2,Math.max(1,1.15/camera.aspect));p.sub(t).multiplyScalar(f).add(t);
+  if(instant){camera.position.copy(p);controls.target.copy(t);return}
+  anim={t0:performance.now(),p0:camera.position.clone(),q0:controls.target.clone(),p1:p,q1:t}}
+
+// pointer in the 3D view
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+let downAt=null,dragging=false,grab=null;const pts=new Set();
+function setPtr(e){const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera)}
+function moveHeldTo(e){setPtr(e);if(grab){ptr.add(grab);ray.setFromCamera(ptr,camera)}const it=items[held];
+  const h=ray.intersectObjects(surfaceTargets(it),false)[0];let p=h?h.point:ray.ray.intersectPlane(plane,new THREE.Vector3());
+  if(p)poseHeld(p.x,p.z)}
+renderer.domElement.addEventListener('pointerdown',e=>{pts.add(e.pointerId);downAt={x:e.clientX,y:e.clientY,t:performance.now()};
+  // the package keeps its distance from your finger, so you can drag from beside it and still see it
+  if(held&&pts.size===1){setPtr(e);const v=items[held].mesh.position.clone().project(camera);grab=new THREE.Vector2(v.x-ptr.x,v.y-ptr.y);dragging=true}
+  else{dragging=false}});
+renderer.domElement.addEventListener('pointermove',e=>{if(dragging&&held&&pts.size===1)moveHeldTo(e)});
+window.addEventListener('pointerup',e=>{
+  pts.delete(e.pointerId);const wasDrag=dragging;dragging=false;
+  if(!downAt||held||wasDrag){downAt=null;return}const d=downAt;downAt=null;
+  if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>7||performance.now()-d.t>500)return;
+  const r=renderer.domElement.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
+  setPtr(e);
+  const targets=slots.filter(s=>s.ghost.visible).map(s=>s.ghost).concat(Object.values(items).filter(i=>i.slot||i.body).map(i=>i.mesh));
+  const hit=ray.intersectObjects(targets,false)[0];if(!hit)return;
+  const o=hit.object;
+  if(o.userData.slot&&sel){placeTote(sel,o.userData.slot);sel=null;marks={};clearFb();refresh();return}
+  if(o.userData.item){const it=items[o.userData.item];
+    if(it.type==='ovf'){hold(it.id);return}
+    const s=S[it.slot];
+    if(s.above&&occ(s.above)){hint.innerHTML='Take the tote on top off first.';return}
+    removeItem(it);sel=it.id;marks={};clearFb();refresh()}
+});
+window.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);dragging=false;downAt=null});
+
+document.addEventListener('click',e=>{
+  if(e.target.closest('#sort')){reverse=!reverse;renderPhone();$('list').scrollTop=0;return}
+  const c=e.target.closest('.row[data-id]');
+  if(c){if(c.classList.contains('done'))return;const it=items[c.dataset.id];if(held){if(items[held].blocked)putBack();else dropHeld()}
+    if(it.type==='tote'){sel=sel===it.id?null:it.id;refresh()}else hold(it.id);
+    if(narrow())setPhone(false);return}
+  const vb=e.target.closest('[data-van]');if(vb){const want=vb.dataset.van==='uhaul'?'#uhaul':'';if(want!==(UH?'#uhaul':'')){location.hash=want||'ram';location.reload()}return}
+  if(e.target.closest('#phoneBtn')){setPhone($('phone').classList.contains('off'));return}
+  if(e.target.closest('#menuBtn')){$('menu').hidden=false;return}
+  const cl=e.target.closest('[data-close]');if(cl){$(cl.dataset.close).hidden=true;return}
+  if(e.target.closest('#fsBtn')){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(_){}return}
+  const h=e.target.closest('[data-h]');
+  if(h&&held){const it=items[held],a=h.dataset.h;
+    if(a==='rot'){it.rotY=(it.rotY+1)%4;poseHeld(it.mesh.position.x,it.mesh.position.z)}
+    else if(a==='tip'){it.tip=(it.tip+1)%3;poseHeld(it.mesh.position.x,it.mesh.position.z)}
+    else if(a==='drop')dropHeld();else if(a==='back')putBack();return}
+  const cam=e.target.closest('[data-cam]');if(cam){goCam(cam.dataset.cam);return}
+  const act=e.target.closest('#check,#reset,#answer');if(!act)return;
+  $('menu').hidden=true;
+  if(act.id==='check')check();else if(act.id==='reset')newRound();else answer();
+});
+
+let started=false;
+const ro=new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(!started){started=true;goCam('side',true)}});ro.observe(view);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let last=performance.now();
+(function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  world.step(1/60,dt,4);
+  Object.values(items).forEach(i=>{if(i.type==='ovf'&&i.body){i.mesh.position.copy(i.body.position);i.mesh.quaternion.copy(i.body.quaternion)}});
+  if(anim){const k=reduce?1:Math.min(1,(now-anim.t0)/450),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+    camera.position.lerpVectors(anim.p0,anim.p1,e);controls.target.lerpVectors(anim.q0,anim.q1,e);if(k>=1)anim=null}
+  controls.update();renderer.render(scene,camera);requestAnimationFrame(loop)})(performance.now());
+newRound();
+}
+const ready=document.fonts&&document.fonts.ready?Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,1500))]):Promise.resolve();
+ready.then(main);
+}
+</script>
+</body></html>
